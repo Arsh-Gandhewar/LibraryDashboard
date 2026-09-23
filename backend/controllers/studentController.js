@@ -111,7 +111,8 @@ const getAllStudents = async (_req, res) => {
     // Case-insensitive alphabetical sort via collation
     const students = await Student.find({ isActive: true })
       .collation({ locale: 'en', strength: 2 })
-      .sort({ name: 1 });
+      .sort({ name: 1 })
+      .lean();
 
     res.json(students);
   } catch (err) {
@@ -125,7 +126,7 @@ const getAllStudents = async (_req, res) => {
 // ──────────────────────────────────────────────
 const getStudentById = async (req, res) => {
   try {
-    const student = await Student.findById(req.params.id);
+    const student = await Student.findById(req.params.id).lean();
 
     if (!student) {
       return res.status(404).json({ error: 'Student not found' });
@@ -402,7 +403,9 @@ const getSeats = async (_req, res) => {
     const occupiedStudents = await Student.find({
       isActive: true,
       seatNumber: { $ne: null },
-    }).select('seatNumber name _id joiningDate');
+    })
+      .select('seatNumber name _id joiningDate')
+      .lean();
 
     // Build a lookup: seatNumber → { studentId, studentName, joiningDate }
     const occupancyMap = {};
@@ -455,74 +458,83 @@ const getSeats = async (_req, res) => {
 const getDashboard = async (_req, res) => {
   try {
     const today      = startOfDay(new Date());
-    const todayEnd   = endOfDay(new Date());
 
     // ── Current month boundaries ──
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
     const monthEnd   = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
 
-    // ── Active student counts ──
-    const allActive = await Student.find({ isActive: true });
-    const totalActive = allActive.length;
+    // Single query using lean() for maximum speed (returns plain JS objects, avoiding heavy Mongoose hydration)
+    const allStudents = await Student.find({}).lean();
 
+    let totalActive = 0;
     const countByPlan = { VIP: 0, Confirm: 0, Waiting: 0 };
-    let occupiedVIP     = 0;
+    let occupiedVIP = 0;
     let occupiedConfirm = 0;
+    let dueToday = 0;
+    let expired = 0;
+    let monthlyRevenue = 0;
+    const activeStudents = [];
+    const dueTodayStudents = [];
 
-    for (const s of allActive) {
-      countByPlan[s.plan] = (countByPlan[s.plan] || 0) + 1;
+    for (const s of allStudents) {
+      if (s.isActive) {
+        totalActive++;
+        countByPlan[s.plan] = (countByPlan[s.plan] || 0) + 1;
 
-      if (s.seatNumber) {
-        if (s.seatNumber.startsWith('V')) occupiedVIP++;
-        if (s.seatNumber.startsWith('C')) occupiedConfirm++;
+        if (s.seatNumber) {
+          if (s.seatNumber.startsWith('V')) occupiedVIP++;
+          if (s.seatNumber.startsWith('C')) occupiedConfirm++;
+        }
+
+        const exp = startOfDay(s.expiryDate);
+        if (exp.getTime() === today.getTime()) {
+          dueToday++;
+          dueTodayStudents.push({
+            _id: s._id,
+            name: s.name,
+            seatNumber: s.seatNumber,
+            status: 'Due Today',
+          });
+        } else if (exp.getTime() < today.getTime()) {
+          expired++;
+        }
+
+        activeStudents.push(s);
+      }
+
+      // ── Monthly revenue calculation (includes active & archived) ──
+      const created = startOfDay(s.createdAt);
+      if (created >= monthStart && created <= monthEnd) {
+        monthlyRevenue += (s.totalPaid || 0);
+      }
+
+      if (s.renewalHistory && s.renewalHistory.length > 0) {
+        for (const r of s.renewalHistory) {
+          const paid = startOfDay(r.paidAt);
+          if (paid >= monthStart && paid <= monthEnd) {
+            const wasCreatedThisMonth = created >= monthStart && created <= monthEnd;
+            if (!wasCreatedThisMonth) {
+              monthlyRevenue += (r.amount || 0);
+            }
+          }
+        }
       }
     }
 
     const vacantVIP     = TOTAL_VIP_SEATS     - occupiedVIP;
     const vacantConfirm = TOTAL_CONFIRM_SEATS - occupiedConfirm;
 
-    // ── Due today / expired ──
-    let dueToday = 0;
-    let expired  = 0;
-
-    for (const s of allActive) {
-      const exp = startOfDay(s.expiryDate);
-      if (exp.getTime() === today.getTime()) dueToday++;
-      if (exp.getTime() < today.getTime())   expired++;
-    }
-
-    // ── Monthly revenue ──
-    //   = totalPaid of students created this month
-    //   + sum of renewal amounts paid this month (including historical records of deleted students)
-    const allStudents = await Student.find({});
-    let monthlyRevenue = 0;
-
-    for (const s of allStudents) {
-      const created = startOfDay(s.createdAt);
-      if (created >= monthStart && created <= monthEnd) {
-        monthlyRevenue += s.totalPaid;
-      }
-
-      for (const r of s.renewalHistory) {
-        const paid = startOfDay(r.paidAt);
-        if (paid >= monthStart && paid <= monthEnd) {
-          // Only count the renewal amount if the student was NOT
-          // also created this month (to avoid double-counting totalPaid).
-          const wasCreatedThisMonth =
-            startOfDay(s.createdAt) >= monthStart &&
-            startOfDay(s.createdAt) <= monthEnd;
-          if (!wasCreatedThisMonth) {
-            monthlyRevenue += r.amount;
-          }
-        }
-      }
-    }
-
-    // ── Recent admissions (last 5) ──
-    const recentAdmissions = await Student.find({ isActive: true })
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select('name plan seatNumber joiningDate expiryDate createdAt');
+    // ── Recent admissions (last 5 active, fast in-memory sort) ──
+    activeStudents.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const recentAdmissions = activeStudents.slice(0, 5).map(s => ({
+      _id: s._id,
+      name: s.name,
+      plan: s.plan,
+      seatNumber: s.seatNumber,
+      joiningDate: s.joiningDate,
+      expiryDate: s.expiryDate,
+      createdAt: s.createdAt,
+    }));
 
     res.json({
       totalStudents:     totalActive,
@@ -532,6 +544,7 @@ const getDashboard = async (_req, res) => {
       vacantConfirmSeats: vacantConfirm,
       vacantVipSeats:    vacantVIP,
       dueTodayCount:     dueToday,
+      dueTodayStudents:  dueTodayStudents.slice(0, 5),
       expiredCount:      expired,
       monthlyRevenue,
       recentAdmissions,
@@ -552,8 +565,8 @@ const getRevenue = async (_req, res) => {
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
     const monthEnd   = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
 
-    // Query all students so all transactions/collections remain intact even if user is removed
-    const allStudents = await Student.find({});
+    // Query all students with lean() so all transactions/collections remain intact with minimal memory/CPU
+    const allStudents = await Student.find({}).lean();
 
     let monthlyRevenue       = 0;  // total revenue this month
     let todayCollection      = 0;  // admissions + renewals from today
@@ -592,17 +605,19 @@ const getRevenue = async (_req, res) => {
       }
 
       // ── Renewal entries this month ──
-      for (const r of s.renewalHistory) {
-        const paid = startOfDay(r.paidAt);
+      if (s.renewalHistory && s.renewalHistory.length > 0) {
+        for (const r of s.renewalHistory) {
+          const paid = startOfDay(r.paidAt);
 
-        if (paid >= monthStart && paid <= monthEnd) {
-          renewalCollection += r.amount;
-          monthlyRevenue    += r.amount;
-          revenueByPlan[s.plan].amount += r.amount;
+          if (paid >= monthStart && paid <= monthEnd) {
+            renewalCollection += (r.amount || 0);
+            monthlyRevenue    += (r.amount || 0);
+            revenueByPlan[s.plan].amount += (r.amount || 0);
 
-          // Today's collection from this renewal
-          if (paid >= today && paid <= todayEnd) {
-            todayCollection += r.amount;
+            // Today's collection from this renewal
+            if (paid >= today && paid <= todayEnd) {
+              todayCollection += (r.amount || 0);
+            }
           }
         }
       }
@@ -627,7 +642,8 @@ const getRevenue = async (_req, res) => {
 const getArchivedStudents = async (_req, res) => {
   try {
     const students = await Student.find({ isActive: false })
-      .sort({ deletedAt: -1, createdAt: -1 });
+      .sort({ deletedAt: -1, createdAt: -1 })
+      .lean();
     res.json(students);
   } catch (err) {
     console.error('getArchivedStudents error:', err.message);
@@ -651,7 +667,9 @@ const getDueStudents = async (_req, res) => {
     const students = await Student.find({
       isActive: true,
       expiryDate: { $lte: threeDaysLater },
-    }).sort({ expiryDate: 1 });
+    })
+      .sort({ expiryDate: 1 })
+      .lean();
 
     const result = students.map((s) => {
       const exp = startOfDay(s.expiryDate);

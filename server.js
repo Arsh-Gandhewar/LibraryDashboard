@@ -29,6 +29,11 @@ app.use(express.json());
 // so we don't serve static files from /public anymore in dev.
 // --------------- API Routes ---------------
 
+// Lightweight health check endpoint for uptime monitoring & keep-alive
+app.get(['/health', '/api/health'], (_req, res) => {
+  res.status(200).json({ status: 'ok', uptime: process.uptime(), timestamp: new Date() });
+});
+
 // All API endpoints are mounted under /api
 app.use('/api', studentRoutes);
 
@@ -44,6 +49,21 @@ const PORT = process.env.PORT || 3000;
     // Start background jobs
     const { initCronJobs } = require('./backend/services/cronService');
     initCronJobs();
+
+    // Keep-alive mechanism to prevent free-tier hosting (like Render) from sleeping after 15 mins
+    const externalUrl = process.env.RENDER_EXTERNAL_URL || process.env.BACKEND_URL;
+    if (externalUrl) {
+      const axios = require('axios');
+      // Ping every 14 minutes (Render sleeps after 15 minutes of inactivity)
+      setInterval(async () => {
+        try {
+          await axios.get(`${externalUrl}/health`);
+          console.log('⚡ Keep-alive ping sent to prevent cold-start');
+        } catch (e) {
+          console.warn('⚠️ Keep-alive ping failed:', e.message);
+        }
+      }, 14 * 60 * 1000);
+    }
 
     app.listen(PORT, () => {
       console.log(`✅ Server running on http://localhost:${PORT}`);

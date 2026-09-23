@@ -114,4 +114,10 @@ studentSchema.index(
 // Fast look-ups by seat number (used heavily by the seat-map endpoint).
 studentSchema.index({ seatNumber: 1 });
 
+// Performance indexes for list sorting, dashboard queries, and reminders
+studentSchema.index({ isActive: 1, name: 1 });
+studentSchema.index({ isActive: 1, expiryDate: 1 });
+studentSchema.index({ isActive: 1, createdAt: -1 });
+studentSchema.index({ isActive: 1, seatNumber: 1 });
+
 module.exports = mongoose.model('Student', studentSchema);

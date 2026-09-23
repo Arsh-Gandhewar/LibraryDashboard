@@ -10,18 +10,15 @@ import SeatMap from '../components/SeatMap';
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [seats, setSeats] = useState([]);
-  const [dueToday, setDueToday] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       api.getDashboard(),
-      api.getSeats(),
-      api.getDueToday()
-    ]).then(([dashboardData, seatsData, dueData]) => {
+      api.getSeats()
+    ]).then(([dashboardData, seatsData]) => {
       setData(dashboardData);
       setSeats(seatsData);
-      setDueToday(dueData);
       setLoading(false);
     }).catch(err => {
       console.error(err);
@@ -75,7 +72,7 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {dueToday.filter(s => s.status === 'Due Today').slice(0, 5).map(student => (
+                {(data.dueTodayStudents || []).map(student => (
                   <tr key={student._id}>
                     <td>{student.name}</td>
                     <td>{student.seatNumber || 'Waiting'}</td>
@@ -89,7 +86,7 @@ export default function Dashboard() {
                     </td>
                   </tr>
                 ))}
-                {dueToday.filter(s => s.status === 'Due Today').length === 0 && (
+                {(!data.dueTodayStudents || data.dueTodayStudents.length === 0) && (
                   <tr>
                     <td colSpan="4" className="text-center text-muted">No students due today.</td>
                   </tr>
