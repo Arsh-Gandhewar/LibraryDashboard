@@ -23,6 +23,7 @@ const {
   getDueStudents,
   sendDueReminders,
   getArchivedStudents,
+  getActivityLog,
 } = require('../controllers/studentController');
 
 // ─── Student CRUD ────────────────────────────
@@ -40,9 +41,10 @@ router.post('/students/:id/renew', renewStudent);
 router.get('/seats', getSeats);
 
 // ─── Dashboard & analytics ───────────────────
-router.get('/dashboard', getDashboard);
-router.get('/revenue',   getRevenue);
-router.get('/due',       getDueStudents);
+router.get('/dashboard',    getDashboard);
+router.get('/revenue',      getRevenue);
+router.get('/due',          getDueStudents);
+router.get('/activity-log', getActivityLog);
 router.post('/reminders/send', sendDueReminders);
 
 module.exports = router;

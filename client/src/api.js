@@ -28,5 +28,6 @@ export const api = {
   getDashboard: () => api.fetchJSON('/api/dashboard'),
   getRevenue: () => api.fetchJSON('/api/revenue'),
   getDueToday: () => api.fetchJSON('/api/due'),
+  getActivityLog: (month) => api.fetchJSON(`/api/activity-log${month ? `?month=${encodeURIComponent(month)}` : ''}`),
   sendReminders: () => api.fetchJSON('/api/reminders/send', { method: 'POST' }),
 };

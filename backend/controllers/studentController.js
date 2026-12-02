@@ -728,6 +728,113 @@ const sendDueReminders = async (req, res) => {
   }
 };
 
+const toISTDateKey = (date) => {
+  if (!date) return null;
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+};
+
+// ──────────────────────────────────────────────
+//  GET /api/activity-log?month=YYYY-MM
+// ──────────────────────────────────────────────
+const getActivityLog = async (req, res) => {
+  try {
+    const todayKey = toISTDateKey(new Date());
+    const month = req.query.month || todayKey.slice(0, 7);
+
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ error: 'Invalid month format. Expected YYYY-MM.' });
+    }
+
+    const students = await Student.find({})
+      .select(
+        'name mobile plan seatNumber deletedSeatNumber joiningDate expiryDate admissionFeePaid totalPaid isActive deletedAt createdAt renewalHistory'
+      )
+      .lean();
+
+    const days = {};
+    const ensureDay = (dateKey) => {
+      if (!days[dateKey]) {
+        days[dateKey] = { joined: [], renewed: [], left: [] };
+      }
+      return days[dateKey];
+    };
+
+    for (const s of students) {
+      const displaySeat = s.seatNumber || s.deletedSeatNumber || null;
+
+      // 1. Newly Joined (matched by joiningDate in IST)
+      const joinKey = toISTDateKey(s.joiningDate);
+      if (joinKey && joinKey.startsWith(month)) {
+        const actualAdmissionFee = s.plan === 'VIP' ? 0 : ADMISSION_FEE;
+        const initialAmount = planFee(s.plan) + (s.admissionFeePaid ? actualAdmissionFee : 0);
+        ensureDay(joinKey).joined.push({
+          _id: s._id,
+          name: s.name,
+          mobile: s.mobile,
+          plan: s.plan,
+          seatNumber: displaySeat,
+          joiningDate: s.joiningDate,
+          expiryDate: s.expiryDate,
+          amount: initialAmount,
+          isActive: s.isActive,
+        });
+      }
+
+      // 2. Renewed Subscription (matched by paidAt or renewalDate in IST)
+      if (s.renewalHistory && s.renewalHistory.length > 0) {
+        for (const r of s.renewalHistory) {
+          const paidTimestamp = r.paidAt || r.renewalDate;
+          const renewKey = toISTDateKey(paidTimestamp);
+          if (renewKey && renewKey.startsWith(month)) {
+            ensureDay(renewKey).renewed.push({
+              _id: s._id,
+              name: s.name,
+              mobile: s.mobile,
+              plan: s.plan,
+              seatNumber: displaySeat,
+              paidAt: paidTimestamp,
+              expiryDate: r.expiryDate,
+              amount: r.amount,
+              isActive: s.isActive,
+            });
+          }
+        }
+      }
+
+      // 3. Left the Library (matched by deletedAt in IST)
+      if (s.isActive === false && s.deletedAt) {
+        const leftKey = toISTDateKey(s.deletedAt);
+        if (leftKey && leftKey.startsWith(month)) {
+          ensureDay(leftKey).left.push({
+            _id: s._id,
+            name: s.name,
+            mobile: s.mobile,
+            plan: s.plan,
+            seatNumber: displaySeat,
+            joiningDate: s.joiningDate,
+            deletedAt: s.deletedAt,
+            totalPaid: s.totalPaid,
+          });
+        }
+      }
+    }
+
+    // Sort entries within each day
+    for (const dateKey of Object.keys(days)) {
+      days[dateKey].joined.sort((a, b) => a.name.localeCompare(b.name));
+      days[dateKey].renewed.sort((a, b) => new Date(b.paidAt) - new Date(a.paidAt));
+      days[dateKey].left.sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
+    }
+
+    res.json({ month, today: todayKey, days });
+  } catch (err) {
+    console.error('getActivityLog error:', err.message);
+    res.status(500).json({ error: 'Server error while fetching activity log' });
+  }
+};
+
 // ═══════════════════════════════════════════════
 //  EXPORTS
 // ═══════════════════════════════════════════════
@@ -744,4 +851,5 @@ module.exports = {
   getDueStudents,
   sendDueReminders,
   getArchivedStudents,
+  getActivityLog,
 };

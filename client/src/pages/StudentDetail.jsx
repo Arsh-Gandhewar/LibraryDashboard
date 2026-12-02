@@ -48,7 +48,9 @@ export default function StudentDetail() {
   if (loading) return <div className="loading">Loading details...</div>;
   if (!student) return <div>Student not found.</div>;
 
+  const isArchived = student.isActive === false;
   const isExpired = new Date(student.expiryDate) < new Date();
+  const displaySeat = student.seatNumber || student.deletedSeatNumber || 'N/A';
 
   return (
     <div>
@@ -57,21 +59,27 @@ export default function StudentDetail() {
           <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate(-1)}>Back</Button>
           <h1>Student Details</h1>
         </div>
-        <div className="flex gap-md">
-          <Link to={`/students/${id}/edit`}>
-            <Button variant="secondary" icon={Edit}>Edit</Button>
-          </Link>
-          <Button variant="danger" icon={Trash2} onClick={handleDelete}>Delete</Button>
-        </div>
+        {!isArchived && (
+          <div className="flex gap-md">
+            <Link to={`/students/${id}/edit`}>
+              <Button variant="secondary" icon={Edit}>Edit</Button>
+            </Link>
+            <Button variant="danger" icon={Trash2} onClick={handleDelete}>Delete</Button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 grid-stack-mobile">
         <Card>
           <div className="flex justify-between items-center mb-md">
             <h2>Profile Information</h2>
-            <Badge variant={isExpired ? 'danger' : 'success'}>
-              {isExpired ? 'Expired' : 'Active'}
-            </Badge>
+            {isArchived ? (
+              <Badge variant="danger">Left Library</Badge>
+            ) : (
+              <Badge variant={isExpired ? 'danger' : 'success'}>
+                {isExpired ? 'Expired' : 'Active'}
+              </Badge>
+            )}
           </div>
           
           <div className="grid grid-cols-2 gap-md mt-md">
@@ -88,26 +96,30 @@ export default function StudentDetail() {
               <div className="font-large">{student.plan}</div>
             </div>
             <div>
-              <span className="text-muted block mb-sm">Seat Number</span>
-              <div className="font-large">{student.seatNumber || 'N/A'}</div>
+              <span className="text-muted block mb-sm">{isArchived ? 'Previous Seat' : 'Seat Number'}</span>
+              <div className="font-large">{displaySeat}</div>
             </div>
             <div>
               <div className="text-muted text-sm mb-xs">Join Date</div>
               <div className="font-large">{new Date(student.joiningDate).toLocaleDateString('en-GB')}</div>
             </div>
             <div>
-              <div className="text-muted text-sm mb-xs">End Date</div>
-              <div className="font-large" style={{ color: isExpired ? 'var(--danger-color)' : 'inherit' }}>
-                {new Date(student.expiryDate).toLocaleDateString('en-GB')}
+              <div className="text-muted text-sm mb-xs">{isArchived && student.deletedAt ? 'Left Date' : 'End Date'}</div>
+              <div className="font-large" style={{ color: isExpired || isArchived ? 'var(--danger-color)' : 'inherit' }}>
+                {isArchived && student.deletedAt
+                  ? new Date(student.deletedAt).toLocaleDateString('en-GB')
+                  : new Date(student.expiryDate).toLocaleDateString('en-GB')}
               </div>
             </div>
           </div>
           
-          <div className="mt-lg pt-md" style={{ borderTop: '1px solid var(--card-border)' }}>
-            <Button variant="primary" icon={CalendarPlus} style={{ width: '100%' }} onClick={handleRenew}>
-              Renew Subscription
-            </Button>
-          </div>
+          {!isArchived && (
+            <div className="mt-lg pt-md" style={{ borderTop: '1px solid var(--card-border)' }}>
+              <Button variant="primary" icon={CalendarPlus} style={{ width: '100%' }} onClick={handleRenew}>
+                Renew Subscription
+              </Button>
+            </div>
+          )}
         </Card>
 
         <Card>

@@ -4,7 +4,7 @@ import Dashboard from './pages/Dashboard';
 import Students from './pages/Students';
 import AdmissionForm from './pages/AdmissionForm';
 import StudentDetail from './pages/StudentDetail';
-import Revenue from './pages/Revenue';
+import ActivityLog from './pages/ActivityLog';
 import Reminders from './pages/Reminders';
 
 function App() {
@@ -18,7 +18,7 @@ function App() {
           <Route path="students/new" element={<AdmissionForm />} />
           <Route path="students/:id" element={<StudentDetail />} />
           <Route path="students/:id/edit" element={<AdmissionForm />} />
-          <Route path="revenue" element={<Revenue />} />
+          <Route path="activity-log" element={<ActivityLog />} />
           <Route path="reminders" element={<Reminders />} />
         </Route>
       </Routes>

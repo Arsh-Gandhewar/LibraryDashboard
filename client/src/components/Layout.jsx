@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, UserPlus, IndianRupee, MessageCircle, Library, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, CalendarDays, MessageCircle, Library, Menu, X } from 'lucide-react';
 
 export default function Layout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -42,9 +42,9 @@ export default function Layout() {
               <UserPlus size={20} />
               <span>New Admission</span>
             </NavLink>
-            <NavLink to="/revenue" className={({isActive}) => isActive ? 'nav-item active' : 'nav-item'}>
-              <IndianRupee size={20} />
-              <span>Revenue</span>
+            <NavLink to="/activity-log" className={({isActive}) => isActive ? 'nav-item active' : 'nav-item'}>
+              <CalendarDays size={20} />
+              <span>Activity Log</span>
             </NavLink>
             <NavLink to="/reminders" className={({isActive}) => isActive ? 'nav-item active' : 'nav-item'}>
               <MessageCircle size={20} />
