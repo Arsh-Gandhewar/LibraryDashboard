@@ -21,8 +21,13 @@ export default function Layout() {
       <header className="top-navbar">
         <div className="navbar-container">
           <div className="navbar-brand">
-            <Library size={32} color="var(--primary-color)" />
-            <h2 style={{ marginBottom: 0 }}>Satyasai Abhyasika</h2>
+            <div className="brand-badge">
+              <Library size={24} />
+            </div>
+            <div>
+              <h2 style={{ marginBottom: 0, fontSize: '21px' }}>Satyasai Abhyasika</h2>
+              <span className="brand-subtitle">Library Management</span>
+            </div>
           </div>
           
           <button className="mobile-menu-btn" onClick={toggleMobileMenu}>

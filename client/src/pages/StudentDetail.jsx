@@ -6,6 +6,17 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 
+const getDayStatus = (expiryDate) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const exp = new Date(expiryDate);
+  exp.setHours(0, 0, 0, 0);
+
+  if (exp.getTime() < today.getTime()) return 'Expired';
+  if (exp.getTime() === today.getTime()) return 'Due Today';
+  return 'Active';
+};
+
 export default function StudentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -13,22 +24,29 @@ export default function StudentDetail() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getStudent(id).then(data => {
-      setStudent(data);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
+    api
+      .getStudent(id)
+      .then((data) => {
+        setStudent(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setLoading(false);
+      });
   }, [id]);
 
   const handleDelete = async () => {
-    if (window.confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
+    if (
+      window.confirm(
+        'Are you sure you want to remove this student? Their profile and payment history will be safely kept in Activity Log.'
+      )
+    ) {
       try {
         await api.deleteStudent(id);
         navigate('/students');
       } catch {
-        alert('Failed to delete student');
+        alert('Failed to remove student');
       }
     }
   };
@@ -38,7 +56,11 @@ export default function StudentDetail() {
       try {
         const updatedStudent = await api.renewStudent(id, {});
         setStudent(updatedStudent);
-        alert(`Successfully renewed! New End Date: ${new Date(updatedStudent.expiryDate).toLocaleDateString('en-GB')}`);
+        alert(
+          `Successfully renewed! New End Date: ${new Date(
+            updatedStudent.expiryDate
+          ).toLocaleDateString('en-GB')}`
+        );
       } catch (error) {
         alert(error.message || 'Failed to renew subscription');
       }
@@ -49,22 +71,31 @@ export default function StudentDetail() {
   if (!student) return <div>Student not found.</div>;
 
   const isArchived = student.isActive === false;
-  const isExpired = new Date(student.expiryDate) < new Date();
-  const displaySeat = student.seatNumber || student.deletedSeatNumber || 'N/A';
+  const status = getDayStatus(student.expiryDate);
+  const displaySeat = student.seatNumber || student.deletedSeatNumber || 'Waiting';
 
   return (
     <div>
-      <div className="flex items-center justify-between flex-wrap gap-sm mb-lg">
+      <div className="page-header">
         <div className="flex items-center gap-md">
-          <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate(-1)}>Back</Button>
-          <h1>Student Details</h1>
+          <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate(-1)}>
+            Back
+          </Button>
+          <div>
+            <h1>{student.name}</h1>
+            <p className="page-subtitle">Student Profile &amp; Payment History</p>
+          </div>
         </div>
         {!isArchived && (
-          <div className="flex gap-md">
+          <div className="flex gap-sm flex-wrap">
             <Link to={`/students/${id}/edit`}>
-              <Button variant="secondary" icon={Edit}>Edit</Button>
+              <Button variant="secondary" icon={Edit}>
+                Edit
+              </Button>
             </Link>
-            <Button variant="danger" icon={Trash2} onClick={handleDelete}>Delete</Button>
+            <Button variant="danger" icon={Trash2} onClick={handleDelete}>
+              Remove
+            </Button>
           </div>
         )}
       </div>
@@ -72,59 +103,94 @@ export default function StudentDetail() {
       <div className="grid grid-cols-2 grid-stack-mobile">
         <Card>
           <div className="flex justify-between items-center mb-md">
-            <h2>Profile Information</h2>
+            <h2 style={{ marginBottom: 0 }}>Profile Information</h2>
             {isArchived ? (
               <Badge variant="danger">Left Library</Badge>
             ) : (
-              <Badge variant={isExpired ? 'danger' : 'success'}>
-                {isExpired ? 'Expired' : 'Active'}
+              <Badge
+                variant={
+                  status === 'Expired'
+                    ? 'danger'
+                    : status === 'Due Today'
+                    ? 'warning'
+                    : 'success'
+                }
+              >
+                {status}
               </Badge>
             )}
           </div>
-          
-          <div className="grid grid-cols-2 gap-md mt-md">
-            <div>
-              <span className="text-muted block mb-sm">Full Name</span>
-              <div className="font-large">{student.name}</div>
+
+          <div className="grid grid-cols-2 gap-sm mt-md">
+            <div className="info-tile">
+              <div className="info-tile-label">Full Name</div>
+              <div className="info-tile-value">{student.name}</div>
             </div>
-            <div>
-              <span className="text-muted block mb-sm">Phone Number</span>
-              <div className="font-large">{student.mobile}</div>
+            <div className="info-tile">
+              <div className="info-tile-label">Phone Number</div>
+              <div className="info-tile-value">{student.mobile}</div>
             </div>
-            <div>
-              <span className="text-muted block mb-sm">Plan</span>
-              <div className="font-large">{student.plan}</div>
+            <div className="info-tile">
+              <div className="info-tile-label">Plan</div>
+              <div className="info-tile-value">{student.plan}</div>
             </div>
-            <div>
-              <span className="text-muted block mb-sm">{isArchived ? 'Previous Seat' : 'Seat Number'}</span>
-              <div className="font-large">{displaySeat}</div>
+            <div className="info-tile">
+              <div className="info-tile-label">
+                {isArchived ? 'Previous Seat' : 'Seat Number'}
+              </div>
+              <div className="info-tile-value">{displaySeat}</div>
             </div>
-            <div>
-              <div className="text-muted text-sm mb-xs">Join Date</div>
-              <div className="font-large">{new Date(student.joiningDate).toLocaleDateString('en-GB')}</div>
+            <div className="info-tile">
+              <div className="info-tile-label">Join Date</div>
+              <div className="info-tile-value">
+                {new Date(student.joiningDate).toLocaleDateString('en-GB')}
+              </div>
             </div>
-            <div>
-              <div className="text-muted text-sm mb-xs">{isArchived && student.deletedAt ? 'Left Date' : 'End Date'}</div>
-              <div className="font-large" style={{ color: isExpired || isArchived ? 'var(--danger-color)' : 'inherit' }}>
+            <div className="info-tile">
+              <div className="info-tile-label">
+                {isArchived && student.deletedAt ? 'Left Date' : 'End Date'}
+              </div>
+              <div
+                className="info-tile-value"
+                style={{
+                  color:
+                    status === 'Expired' || isArchived
+                      ? 'var(--danger-color)'
+                      : status === 'Due Today'
+                      ? 'var(--warning-color)'
+                      : 'inherit',
+                }}
+              >
                 {isArchived && student.deletedAt
                   ? new Date(student.deletedAt).toLocaleDateString('en-GB')
                   : new Date(student.expiryDate).toLocaleDateString('en-GB')}
               </div>
             </div>
+            <div className="info-tile" style={{ gridColumn: '1 / -1' }}>
+              <div className="info-tile-label">Total Paid (Lifetime)</div>
+              <div className="info-tile-value" style={{ color: 'var(--primary-color)' }}>
+                ₹{(student.totalPaid || 0).toLocaleString('en-IN')}
+              </div>
+            </div>
           </div>
-          
+
           {!isArchived && (
-            <div className="mt-lg pt-md" style={{ borderTop: '1px solid var(--card-border)' }}>
-              <Button variant="primary" icon={CalendarPlus} style={{ width: '100%' }} onClick={handleRenew}>
-                Renew Subscription
+            <div className="mt-lg">
+              <Button
+                variant="primary"
+                icon={CalendarPlus}
+                style={{ width: '100%' }}
+                onClick={handleRenew}
+              >
+                Renew Subscription (1 Month)
               </Button>
             </div>
           )}
         </Card>
 
         <Card>
-          <h2>Renewal History</h2>
-          <div className="table-responsive mt-md">
+          <h2 className="mb-md">Renewal History</h2>
+          <div className="table-responsive">
             <table className="table">
               <thead>
                 <tr>
@@ -135,13 +201,20 @@ export default function StudentDetail() {
               </thead>
               <tbody>
                 {student.renewalHistory && student.renewalHistory.length > 0 ? (
-                  student.renewalHistory.map((history, idx) => (
+                  [...student.renewalHistory].reverse().map((history, idx) => (
                     <tr key={idx}>
                       <td>
-                        {new Date(history.paidAt || history.renewalDate).toLocaleString('en-GB', {
-                          day: '2-digit', month: '2-digit', year: 'numeric',
-                          hour: '2-digit', minute: '2-digit', hour12: true
-                        })}
+                        {new Date(history.paidAt || history.renewalDate).toLocaleString(
+                          'en-GB',
+                          {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          }
+                        )}
                       </td>
                       <td>₹{history.amount}</td>
                       <td>{new Date(history.expiryDate).toLocaleDateString('en-GB')}</td>
@@ -149,7 +222,9 @@ export default function StudentDetail() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="3" className="text-center text-muted">No renewal history.</td>
+                    <td colSpan="3" className="text-center text-muted" style={{ padding: '28px' }}>
+                      No renewal history yet.
+                    </td>
                   </tr>
                 )}
               </tbody>

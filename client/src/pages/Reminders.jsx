@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CalendarPlus, Trash2, Clock, AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarPlus, Trash2, Clock, AlertTriangle, MessageCircle } from 'lucide-react';
 import { api } from '../api';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
@@ -11,13 +12,16 @@ export default function Reminders() {
 
   const fetchDueStudents = () => {
     setLoading(true);
-    api.getDueToday().then(data => {
-      setDueStudents(data);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
+    api
+      .getDueToday()
+      .then((data) => {
+        setDueStudents(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -28,7 +32,11 @@ export default function Reminders() {
     if (window.confirm('Are you sure you want to renew this subscription for 1 month?')) {
       try {
         const updatedStudent = await api.renewStudent(id, {});
-        alert(`Successfully renewed! New End Date: ${new Date(updatedStudent.expiryDate).toLocaleDateString('en-GB')}`);
+        alert(
+          `Successfully renewed! New End Date: ${new Date(
+            updatedStudent.expiryDate
+          ).toLocaleDateString('en-GB')}`
+        );
         fetchDueStudents();
       } catch (error) {
         alert(error.message || 'Failed to renew subscription');
@@ -37,7 +45,11 @@ export default function Reminders() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
+    if (
+      window.confirm(
+        'Are you sure you want to remove this student? Their history will still be safely preserved in Activity Log.'
+      )
+    ) {
       try {
         await api.deleteStudent(id);
         fetchDueStudents();
@@ -62,13 +74,16 @@ export default function Reminders() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-lg flex-wrap gap-md">
+      <div className="page-header">
         <div>
           <h1>Action Required</h1>
-          <p className="text-muted">Manage students whose subscription is due today or has expired.</p>
+          <p className="page-subtitle">
+            Manage students whose subscription is due soon, due today, or expired.
+          </p>
         </div>
-        <Button 
-          variant="primary" 
+        <Button
+          variant="primary"
+          icon={MessageCircle}
           onClick={handleSendWhatsApp}
           disabled={dueStudents.length === 0}
         >
@@ -77,9 +92,9 @@ export default function Reminders() {
       </div>
 
       <Card>
-        <div className="flex items-center gap-md mb-lg">
-          <AlertTriangle color="var(--warning-color)" size={32} />
-          <h2>Needs Attention ({dueStudents.length})</h2>
+        <div className="flex items-center gap-md mb-md">
+          <AlertTriangle color="var(--warning-color)" size={28} />
+          <h2 style={{ marginBottom: 0 }}>Needs Attention ({dueStudents.length})</h2>
         </div>
 
         <div className="table-responsive">
@@ -95,36 +110,42 @@ export default function Reminders() {
               </tr>
             </thead>
             <tbody>
-              {dueStudents.map(student => {
-                const isExpired = new Date(student.expiryDate) < new Date();
+              {dueStudents.map((student) => {
+                const badgeVariant =
+                  student.status === 'Expired'
+                    ? 'danger'
+                    : student.status === 'Due Today'
+                    ? 'warning'
+                    : 'primary';
+
                 return (
                   <tr key={student._id}>
                     <td>
-                      <div className="font-large">{student.name}</div>
+                      <Link to={`/students/${student._id}`} className="student-link">
+                        {student.name}
+                      </Link>
                     </td>
                     <td>{student.mobile}</td>
                     <td>{student.seatNumber || 'Waiting'}</td>
                     <td>{new Date(student.expiryDate).toLocaleDateString('en-GB')}</td>
                     <td>
-                      <Badge variant={isExpired ? 'danger' : 'warning'}>
-                        {student.status}
-                      </Badge>
+                      <Badge variant={badgeVariant}>{student.status}</Badge>
                     </td>
                     <td>
                       <div className="flex gap-sm">
-                        <Button 
-                          variant="primary" 
-                          icon={CalendarPlus} 
+                        <Button
+                          variant="primary"
+                          icon={CalendarPlus}
                           onClick={() => handleRenew(student._id)}
                         >
                           Renew
                         </Button>
-                        <Button 
-                          variant="danger" 
-                          icon={Trash2} 
+                        <Button
+                          variant="danger"
+                          icon={Trash2}
                           onClick={() => handleDelete(student._id)}
                         >
-                          Delete
+                          Remove
                         </Button>
                       </div>
                     </td>
@@ -134,7 +155,7 @@ export default function Reminders() {
               {dueStudents.length === 0 && (
                 <tr>
                   <td colSpan="6" className="text-center text-muted" style={{ padding: '40px 0' }}>
-                    <Clock size={48} className="mb-sm mx-auto opacity-50" />
+                    <Clock size={44} className="mb-sm" style={{ opacity: 0.5 }} />
                     <div>All caught up! No students are due or expired.</div>
                   </td>
                 </tr>

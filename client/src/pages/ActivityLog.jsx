@@ -174,10 +174,10 @@ export default function ActivityLog() {
 
   return (
     <div>
-      <div className="flex justify-between items-center flex-wrap gap-md mb-lg">
+      <div className="page-header">
         <div>
           <h1>Activity Log Manager</h1>
-          <p className="text-muted">
+          <p className="page-subtitle">
             Select any date on the calendar to view newly joined, renewed, and departed students.
           </p>
         </div>
@@ -309,18 +309,21 @@ export default function ActivityLog() {
             value={selectedActivities.joined.length}
             icon={UserPlus}
             color="var(--success-color)"
+            bgColor="var(--success-soft)"
           />
           <StatCard
             label="Renewed Subscription"
             value={selectedActivities.renewed.length}
             icon={RefreshCw}
-            color="var(--primary-color)"
+            color="var(--info-color)"
+            bgColor="var(--info-soft)"
           />
           <StatCard
             label="Left the Library"
             value={selectedActivities.left.length}
             icon={UserMinus}
             color="var(--danger-color)"
+            bgColor="var(--danger-soft)"
           />
         </div>
 
@@ -351,7 +354,9 @@ export default function ActivityLog() {
                   <tr key={`joined-${student._id}`}>
                     <td>
                       <div className="flex items-center gap-sm">
-                        <span>{student.name}</span>
+                        <Link to={`/students/${student._id}`} className="student-link">
+                          {student.name}
+                        </Link>
                         {!student.isActive && <Badge variant="danger">Left</Badge>}
                       </div>
                     </td>
@@ -384,7 +389,7 @@ export default function ActivityLog() {
         {/* Section 2: Renewed Subscription */}
         <Card className="mb-lg">
           <div className="flex items-center gap-md mb-md">
-            <RefreshCw color="var(--primary-color)" size={28} />
+            <RefreshCw color="var(--info-color)" size={28} />
             <h2 style={{ marginBottom: 0 }}>
               Renewed Subscription ({selectedActivities.renewed.length})
             </h2>
@@ -409,7 +414,9 @@ export default function ActivityLog() {
                   <tr key={`renewed-${entry._id}-${idx}`}>
                     <td>
                       <div className="flex items-center gap-sm">
-                        <span>{entry.name}</span>
+                        <Link to={`/students/${entry._id}`} className="student-link">
+                          {entry.name}
+                        </Link>
                         {!entry.isActive && <Badge variant="danger">Left</Badge>}
                       </div>
                     </td>
@@ -465,7 +472,11 @@ export default function ActivityLog() {
               <tbody>
                 {selectedActivities.left.map((student) => (
                   <tr key={`left-${student._id}`}>
-                    <td>{student.name}</td>
+                    <td>
+                      <Link to={`/students/${student._id}`} className="student-link">
+                        {student.name}
+                      </Link>
+                    </td>
                     <td>{student.mobile}</td>
                     <td>{student.plan}</td>
                     <td>{student.seatNumber || 'Waiting'}</td>

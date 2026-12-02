@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, UserCheck, Clock, IndianRupee, AlertCircle, PlusCircle } from 'lucide-react';
+import {
+  Users,
+  UserCheck,
+  Clock,
+  IndianRupee,
+  AlertCircle,
+  PlusCircle,
+  CalendarPlus,
+} from 'lucide-react';
 import { api } from '../api';
 import { Card, StatCard } from '../components/Card';
 import { Badge } from '../components/Badge';
@@ -12,19 +20,38 @@ export default function Dashboard() {
   const [seats, setSeats] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const loadDashboard = () => {
+    Promise.all([api.getDashboard(), api.getSeats()])
+      .then(([dashboardData, seatsData]) => {
+        setData(dashboardData);
+        setSeats(seatsData);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setLoading(false);
+      });
+  };
+
   useEffect(() => {
-    Promise.all([
-      api.getDashboard(),
-      api.getSeats()
-    ]).then(([dashboardData, seatsData]) => {
-      setData(dashboardData);
-      setSeats(seatsData);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
+    loadDashboard();
   }, []);
+
+  const handleQuickRenew = async (id, name) => {
+    if (window.confirm(`Renew subscription for ${name} by 1 month?`)) {
+      try {
+        const updatedStudent = await api.renewStudent(id, {});
+        alert(
+          `Successfully renewed! New End Date: ${new Date(
+            updatedStudent.expiryDate
+          ).toLocaleDateString('en-GB')}`
+        );
+        loadDashboard();
+      } catch (error) {
+        alert(error.message || 'Failed to renew subscription');
+      }
+    }
+  };
 
   if (loading) {
     return <div className="loading">Loading Dashboard...</div>;
@@ -34,31 +61,74 @@ export default function Dashboard() {
 
   return (
     <div>
-      <div className="flex justify-between items-center flex-wrap gap-sm mb-lg">
-        <h1>Dashboard</h1>
+      <div className="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="page-subtitle">
+            Overview of active students, seat availability, and monthly revenue.
+          </p>
+        </div>
         <Link to="/students/new">
           <Button icon={PlusCircle}>New Admission</Button>
         </Link>
       </div>
 
-      <div className="grid grid-cols-4 mb-lg">
-        <StatCard label="Total Students" value={data.totalStudents} icon={Users} color="var(--primary-color)" />
-        <StatCard label="Active VIP" value={data.vipStudents} icon={UserCheck} color="var(--success-color)" />
-        <StatCard label="Active Confirm" value={data.confirmStudents} icon={UserCheck} color="var(--success-color)" />
-        <StatCard label="Active Waiting" value={data.waitingStudents} icon={UserCheck} color="var(--success-color)" />
+      <div className="grid grid-cols-4 mb-md">
+        <StatCard
+          label="Total Students"
+          value={data.totalStudents}
+          icon={Users}
+          color="var(--primary-color)"
+          bgColor="var(--primary-soft)"
+        />
+        <StatCard
+          label="Active VIP"
+          value={data.vipStudents}
+          icon={UserCheck}
+          color="var(--success-color)"
+          bgColor="var(--success-soft)"
+        />
+        <StatCard
+          label="Active Confirm"
+          value={data.confirmStudents}
+          icon={UserCheck}
+          color="var(--info-color)"
+          bgColor="var(--info-soft)"
+        />
+        <StatCard
+          label="Active Waiting"
+          value={data.waitingStudents}
+          icon={UserCheck}
+          color="var(--warning-color)"
+          bgColor="var(--warning-soft)"
+        />
       </div>
 
       <div className="grid grid-cols-2 mb-lg">
-        <StatCard label="Due Today" value={data.dueTodayCount} icon={Clock} color="var(--warning-color)" />
-        <StatCard label="Monthly Revenue" value={`₹${data.monthlyRevenue}`} icon={IndianRupee} color="var(--primary-color)" />
+        <StatCard
+          label="Due Today"
+          value={data.dueTodayCount}
+          icon={Clock}
+          color="var(--warning-color)"
+          bgColor="var(--warning-soft)"
+        />
+        <StatCard
+          label="Monthly Revenue"
+          value={`₹${data.monthlyRevenue.toLocaleString('en-IN')}`}
+          icon={IndianRupee}
+          color="var(--success-color)"
+          bgColor="var(--success-soft)"
+        />
       </div>
 
-      <div className="grid grid-cols-2 grid-stack-mobile">
-        <Card className="mb-lg">
-          <div className="flex justify-between items-center mb-md">
-            <h2>Due Today</h2>
+      <div className="grid grid-cols-2 grid-stack-mobile mb-lg">
+        <Card>
+          <div className="flex justify-between items-center gap-sm mb-md">
+            <h2 style={{ marginBottom: 0 }}>Due Today</h2>
             <Link to="/reminders">
-              <Button variant="secondary" icon={AlertCircle}>View All</Button>
+              <Button variant="secondary" icon={AlertCircle}>
+                View All
+              </Button>
             </Link>
           </div>
           <div className="table-responsive">
@@ -72,23 +142,33 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {(data.dueTodayStudents || []).map(student => (
+                {(data.dueTodayStudents || []).map((student) => (
                   <tr key={student._id}>
-                    <td>{student.name}</td>
+                    <td>
+                      <Link to={`/students/${student._id}`} className="student-link">
+                        {student.name}
+                      </Link>
+                    </td>
                     <td>{student.seatNumber || 'Waiting'}</td>
                     <td>
                       <Badge variant="warning">Due Today</Badge>
                     </td>
                     <td>
-                      <Link to={`/students/${student._id}/renew`}>
-                        <Button variant="primary">Renew</Button>
-                      </Link>
+                      <Button
+                        variant="primary"
+                        icon={CalendarPlus}
+                        onClick={() => handleQuickRenew(student._id, student.name)}
+                      >
+                        Renew
+                      </Button>
                     </td>
                   </tr>
                 ))}
                 {(!data.dueTodayStudents || data.dueTodayStudents.length === 0) && (
                   <tr>
-                    <td colSpan="4" className="text-center text-muted">No students due today.</td>
+                    <td colSpan="4" className="text-center text-muted">
+                      No students due today.
+                    </td>
                   </tr>
                 )}
               </tbody>
@@ -96,11 +176,13 @@ export default function Dashboard() {
           </div>
         </Card>
 
-        <Card className="mb-lg">
-          <div className="flex justify-between items-center mb-md">
-            <h2>Recent Admissions</h2>
+        <Card>
+          <div className="flex justify-between items-center gap-sm mb-md">
+            <h2 style={{ marginBottom: 0 }}>Recent Admissions</h2>
             <Link to="/students">
-              <Button variant="secondary" icon={Users}>View All</Button>
+              <Button variant="secondary" icon={Users}>
+                View All
+              </Button>
             </Link>
           </div>
           <div className="table-responsive">
@@ -110,13 +192,17 @@ export default function Dashboard() {
                   <th>Name</th>
                   <th>Plan</th>
                   <th>Seat</th>
-                  <th>Date</th>
+                  <th>Join Date</th>
                 </tr>
               </thead>
               <tbody>
-                {data.recentAdmissions?.map(student => (
+                {data.recentAdmissions?.map((student) => (
                   <tr key={student._id}>
-                    <td>{student.name}</td>
+                    <td>
+                      <Link to={`/students/${student._id}`} className="student-link">
+                        {student.name}
+                      </Link>
+                    </td>
                     <td>{student.plan}</td>
                     <td>{student.seatNumber || 'Waiting'}</td>
                     <td>{new Date(student.joiningDate).toLocaleDateString('en-GB')}</td>
@@ -124,7 +210,9 @@ export default function Dashboard() {
                 ))}
                 {(!data.recentAdmissions || data.recentAdmissions.length === 0) && (
                   <tr>
-                    <td colSpan="4" className="text-center text-muted">No recent admissions.</td>
+                    <td colSpan="4" className="text-center text-muted">
+                      No recent admissions.
+                    </td>
                   </tr>
                 )}
               </tbody>
@@ -134,10 +222,8 @@ export default function Dashboard() {
       </div>
 
       <Card>
-        <h2>Seat Overview</h2>
-        <div className="mt-md">
-          <SeatMap seats={seats} />
-        </div>
+        <h2 className="mb-md">Seat Overview</h2>
+        <SeatMap seats={seats} />
       </Card>
     </div>
   );
