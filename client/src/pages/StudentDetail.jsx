@@ -72,7 +72,10 @@ export default function StudentDetail() {
 
   const isArchived = student.isActive === false;
   const status = getDayStatus(student.expiryDate);
-  const displaySeat = student.seatNumber || student.deletedSeatNumber || 'Waiting';
+  const displaySeat =
+    student.seatNumber ||
+    student.deletedSeatNumber ||
+    (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting');
 
   return (
     <div>

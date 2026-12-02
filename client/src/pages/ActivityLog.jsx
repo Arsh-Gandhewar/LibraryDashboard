@@ -362,7 +362,7 @@ export default function ActivityLog() {
                     </td>
                     <td>{student.mobile}</td>
                     <td>{student.plan}</td>
-                    <td>{student.seatNumber || 'Waiting'}</td>
+                    <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>₹{student.amount}</td>
                     <td>{formatDateDDMMYYYY(student.expiryDate)}</td>
                     <td>
@@ -422,7 +422,7 @@ export default function ActivityLog() {
                     </td>
                     <td>{entry.mobile}</td>
                     <td>{entry.plan}</td>
-                    <td>{entry.seatNumber || 'Waiting'}</td>
+                    <td>{entry.seatNumber || (entry.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>₹{entry.amount}</td>
                     <td>{formatTimeIST(entry.paidAt)}</td>
                     <td>{formatDateDDMMYYYY(entry.expiryDate)}</td>
@@ -479,7 +479,7 @@ export default function ActivityLog() {
                     </td>
                     <td>{student.mobile}</td>
                     <td>{student.plan}</td>
-                    <td>{student.seatNumber || 'Waiting'}</td>
+                    <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>{formatDateDDMMYYYY(student.joiningDate)}</td>
                     <td>{formatTimeIST(student.deletedAt)}</td>
                     <td>

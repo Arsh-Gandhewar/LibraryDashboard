@@ -73,7 +73,7 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-4 mb-md">
+      <div className="grid grid-cols-3 mb-md">
         <StatCard
           label="Total Students"
           value={data.totalStudents}
@@ -82,11 +82,35 @@ export default function Dashboard() {
           bgColor="var(--primary-soft)"
         />
         <StatCard
+          label="Due Today"
+          value={data.dueTodayCount}
+          icon={Clock}
+          color="var(--warning-color)"
+          bgColor="var(--warning-soft)"
+        />
+        <StatCard
+          label="Monthly Revenue"
+          value={`₹${data.monthlyRevenue.toLocaleString('en-IN')}`}
+          icon={IndianRupee}
+          color="var(--success-color)"
+          bgColor="var(--success-soft)"
+        />
+      </div>
+
+      <div className="grid grid-cols-4 mb-lg">
+        <StatCard
           label="Active VIP"
           value={data.vipStudents}
           icon={UserCheck}
           color="var(--success-color)"
           bgColor="var(--success-soft)"
+        />
+        <StatCard
+          label="VIP Waiting"
+          value={data.vipWaitingStudents || 0}
+          icon={UserCheck}
+          color="var(--primary-color)"
+          bgColor="var(--primary-soft)"
         />
         <StatCard
           label="Active Confirm"
@@ -101,23 +125,6 @@ export default function Dashboard() {
           icon={UserCheck}
           color="var(--warning-color)"
           bgColor="var(--warning-soft)"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 mb-lg">
-        <StatCard
-          label="Due Today"
-          value={data.dueTodayCount}
-          icon={Clock}
-          color="var(--warning-color)"
-          bgColor="var(--warning-soft)"
-        />
-        <StatCard
-          label="Monthly Revenue"
-          value={`₹${data.monthlyRevenue.toLocaleString('en-IN')}`}
-          icon={IndianRupee}
-          color="var(--success-color)"
-          bgColor="var(--success-soft)"
         />
       </div>
 
@@ -149,7 +156,7 @@ export default function Dashboard() {
                         {student.name}
                       </Link>
                     </td>
-                    <td>{student.seatNumber || 'Waiting'}</td>
+                    <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>
                       <Badge variant="warning">Due Today</Badge>
                     </td>
@@ -204,7 +211,7 @@ export default function Dashboard() {
                       </Link>
                     </td>
                     <td>{student.plan}</td>
-                    <td>{student.seatNumber || 'Waiting'}</td>
+                    <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>{new Date(student.joiningDate).toLocaleDateString('en-GB')}</td>
                   </tr>
                 ))}

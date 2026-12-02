@@ -40,7 +40,7 @@ const studentSchema = new mongoose.Schema({
   plan: {
     type: String,
     enum: {
-      values: ['VIP', 'Confirm', 'Waiting'],
+      values: ['VIP', 'VIP Waiting', 'Confirm', 'Waiting'],
       message: '{VALUE} is not a valid plan',
     },
     required: [true, 'Subscription plan is required'],

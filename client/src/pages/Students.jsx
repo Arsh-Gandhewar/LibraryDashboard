@@ -83,7 +83,7 @@ export default function Students() {
 
         <div className="flex justify-between items-center flex-wrap gap-md">
           <div className="filter-chips">
-            {['All', 'VIP', 'Confirm', 'Waiting'].map((plan) => (
+            {['All', 'VIP', 'VIP Waiting', 'Confirm', 'Waiting'].map((plan) => (
               <button
                 key={plan}
                 type="button"
@@ -147,7 +147,7 @@ export default function Students() {
                       </td>
                       <td>{student.mobile}</td>
                       <td>{student.plan}</td>
-                      <td>{student.seatNumber || 'Waiting'}</td>
+                      <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                       <td>{new Date(student.joiningDate).toLocaleDateString('en-GB')}</td>
                       <td>{new Date(student.expiryDate).toLocaleDateString('en-GB')}</td>
                       <td>

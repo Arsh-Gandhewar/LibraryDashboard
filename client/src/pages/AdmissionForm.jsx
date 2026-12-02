@@ -6,11 +6,7 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import SeatMap from '../components/SeatMap';
 
-const PLAN_PRICING = {
-  VIP: { fee: 1000, admission: 0 },
-  Confirm: { fee: 650, admission: 100 },
-  Waiting: { fee: 550, admission: 100 },
-};
+const isWaitingPlan = (plan) => plan === 'Waiting' || plan === 'VIP Waiting';
 
 export default function AdmissionForm() {
   const { id } = useParams();
@@ -67,7 +63,7 @@ export default function AdmissionForm() {
     e.preventDefault();
     try {
       const payload = { ...formData };
-      if (payload.plan === 'Waiting') {
+      if (isWaitingPlan(payload.plan)) {
         payload.seatNumber = null;
       }
 
@@ -84,8 +80,7 @@ export default function AdmissionForm() {
 
   if (loading) return <div className="loading">Loading form...</div>;
 
-  const pricing = PLAN_PRICING[formData.plan] || PLAN_PRICING.VIP;
-  const totalFee = pricing.fee + pricing.admission;
+  const waitingSelected = isWaitingPlan(formData.plan);
 
   return (
     <div>
@@ -142,9 +137,10 @@ export default function AdmissionForm() {
                 value={formData.plan}
                 onChange={handleChange}
               >
-                <option value="VIP">VIP — ₹1,000/month (No Admission Fee)</option>
-                <option value="Confirm">Confirm — ₹650/month (+ ₹100 Admission)</option>
-                <option value="Waiting">Waiting — ₹550/month (+ ₹100 Admission)</option>
+                <option value="VIP">VIP</option>
+                <option value="VIP Waiting">VIP Waiting</option>
+                <option value="Confirm">Confirm</option>
+                <option value="Waiting">Waiting</option>
               </select>
             </div>
 
@@ -160,7 +156,7 @@ export default function AdmissionForm() {
               />
             </div>
 
-            {formData.plan !== 'Waiting' && (
+            {!waitingSelected && (
               <div className="form-group">
                 <label className="form-label">Selected Seat</label>
                 <input
@@ -171,21 +167,6 @@ export default function AdmissionForm() {
                   }
                   readOnly
                 />
-              </div>
-            )}
-
-            {!isEdit && (
-              <div className="fee-summary-box">
-                <div>
-                  <div style={{ fontWeight: 700 }}>First Month Total</div>
-                  <div className="text-sm text-muted">
-                    Plan ₹{pricing.fee}
-                    {pricing.admission > 0
-                      ? ` + Admission ₹${pricing.admission}`
-                      : ' (Admission fee waived for VIP)'}
-                  </div>
-                </div>
-                <div className="fee-summary-amount">₹{totalFee}</div>
               </div>
             )}
 
@@ -205,7 +186,7 @@ export default function AdmissionForm() {
           </form>
         </Card>
 
-        {formData.plan !== 'Waiting' && (
+        {!waitingSelected && (
           <Card>
             <h2 className="mb-xs">Select a Seat</h2>
             <p className="text-muted mb-md">

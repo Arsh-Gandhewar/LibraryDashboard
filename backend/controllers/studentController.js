@@ -48,11 +48,16 @@ const addOneMonth = (date) => {
 
 /**
  * Get the base plan fee (monthly subscription, NO admission fee).
- * @param {'VIP'|'Confirm'|'Waiting'} plan
+ * @param {'VIP'|'VIP Waiting'|'Confirm'|'Waiting'} plan
  * @returns {number}
  */
+const VALID_PLANS = ['VIP', 'VIP Waiting', 'Confirm', 'Waiting'];
+const isWaitingPlan = (plan) => plan === 'Waiting' || plan === 'VIP Waiting';
+const getAdmissionFee = (plan) =>
+  plan === 'VIP' || plan === 'VIP Waiting' ? 0 : ADMISSION_FEE;
+
 const planFee = (plan) => {
-  const fees = { VIP: 1000, Confirm: 650, Waiting: 550 };
+  const fees = { VIP: 1000, 'VIP Waiting': 800, Confirm: 650, Waiting: 550 };
   return fees[plan] || 0;
 };
 
@@ -68,10 +73,10 @@ const TOTAL_CONFIRM_SEATS = 68;
  * Returns an error string if invalid, or null if valid.
  */
 const validateSeat = (plan, seatNumber) => {
-  if (plan === 'Waiting') {
-    // Waiting students must NOT have a seat
+  if (isWaitingPlan(plan)) {
+    // Waiting plans must NOT have a seat
     if (seatNumber) {
-      return 'Waiting-plan students cannot have a seat number';
+      return `${plan}-plan students cannot have a seat number`;
     }
     return null;
   }
@@ -160,8 +165,8 @@ const createStudent = async (req, res) => {
     if (!mobile || !/^\d{10}$/.test(mobile)) {
       return res.status(400).json({ error: 'Mobile must be exactly 10 digits' });
     }
-    if (!plan || !['VIP', 'Confirm', 'Waiting'].includes(plan)) {
-      return res.status(400).json({ error: 'Plan must be VIP, Confirm, or Waiting' });
+    if (!plan || !VALID_PLANS.includes(plan)) {
+      return res.status(400).json({ error: 'Plan must be VIP, VIP Waiting, Confirm, or Waiting' });
     }
     if (!joiningDate) {
       return res.status(400).json({ error: 'Joining date is required' });
@@ -191,8 +196,8 @@ const createStudent = async (req, res) => {
     const expiryDate = addOneMonth(joiningDate);
 
     // --- Calculate totalPaid (plan fee + optional admission fee) ---
-    // No admission fee for VIP plan
-    const actualAdmissionFee = (plan === 'VIP') ? 0 : ADMISSION_FEE;
+    // No admission fee for VIP and VIP Waiting plans
+    const actualAdmissionFee = getAdmissionFee(plan);
     const totalPaid = planFee(plan) + (admissionFeePaid ? actualAdmissionFee : 0);
 
     // --- Create and save ---
@@ -200,7 +205,7 @@ const createStudent = async (req, res) => {
       name: name.trim(),
       mobile,
       plan,
-      seatNumber: plan === 'Waiting' ? null : seatNumber,
+      seatNumber: isWaitingPlan(plan) ? null : seatNumber,
       joiningDate,
       expiryDate,
       admissionFeePaid,
@@ -246,8 +251,8 @@ const updateStudent = async (req, res) => {
     if (mobile !== undefined && !/^\d{10}$/.test(mobile)) {
       return res.status(400).json({ error: 'Mobile must be exactly 10 digits' });
     }
-    if (plan !== undefined && !['VIP', 'Confirm', 'Waiting'].includes(plan)) {
-      return res.status(400).json({ error: 'Plan must be VIP, Confirm, or Waiting' });
+    if (plan !== undefined && !VALID_PLANS.includes(plan)) {
+      return res.status(400).json({ error: 'Plan must be VIP, VIP Waiting, Confirm, or Waiting' });
     }
 
     // Determine effective values (new or existing)
@@ -291,7 +296,7 @@ const updateStudent = async (req, res) => {
     if (name !== undefined)            student.name            = name.trim();
     if (mobile !== undefined)          student.mobile          = mobile;
     if (plan !== undefined)            student.plan            = plan;
-    if (seatNumber !== undefined)      student.seatNumber      = effectivePlan === 'Waiting' ? null : seatNumber;
+    if (seatNumber !== undefined)      student.seatNumber      = isWaitingPlan(effectivePlan) ? null : seatNumber;
     if (joiningDate !== undefined) {
       const oldJoinTime = new Date(student.joiningDate).getTime();
       const newJoinTime = new Date(joiningDate).getTime();
@@ -467,7 +472,7 @@ const getDashboard = async (_req, res) => {
     const allStudents = await Student.find({}).lean();
 
     let totalActive = 0;
-    const countByPlan = { VIP: 0, Confirm: 0, Waiting: 0 };
+    const countByPlan = { VIP: 0, 'VIP Waiting': 0, Confirm: 0, Waiting: 0 };
     let occupiedVIP = 0;
     let occupiedConfirm = 0;
     let dueToday = 0;
@@ -492,6 +497,7 @@ const getDashboard = async (_req, res) => {
           dueTodayStudents.push({
             _id: s._id,
             name: s.name,
+            plan: s.plan,
             seatNumber: s.seatNumber,
             status: 'Due Today',
           });
@@ -537,15 +543,16 @@ const getDashboard = async (_req, res) => {
     }));
 
     res.json({
-      totalStudents:     totalActive,
-      vipStudents:       countByPlan.VIP,
-      confirmStudents:   countByPlan.Confirm,
-      waitingStudents:   countByPlan.Waiting,
-      vacantConfirmSeats: vacantConfirm,
-      vacantVipSeats:    vacantVIP,
-      dueTodayCount:     dueToday,
-      dueTodayStudents:  dueTodayStudents.slice(0, 5),
-      expiredCount:      expired,
+      totalStudents:       totalActive,
+      vipStudents:         countByPlan.VIP,
+      vipWaitingStudents:  countByPlan['VIP Waiting'],
+      confirmStudents:     countByPlan.Confirm,
+      waitingStudents:     countByPlan.Waiting,
+      vacantConfirmSeats:  vacantConfirm,
+      vacantVipSeats:      vacantVIP,
+      dueTodayCount:       dueToday,
+      dueTodayStudents:    dueTodayStudents.slice(0, 5),
+      expiredCount:        expired,
       monthlyRevenue,
       recentAdmissions,
     });
@@ -574,9 +581,10 @@ const getRevenue = async (_req, res) => {
     let renewalCollection    = 0;  // sum of renewal amounts this month
 
     const revenueByPlan = {
-      VIP:     { count: 0, amount: 0 },
-      Confirm: { count: 0, amount: 0 },
-      Waiting: { count: 0, amount: 0 },
+      VIP:           { count: 0, amount: 0 },
+      'VIP Waiting': { count: 0, amount: 0 },
+      Confirm:       { count: 0, amount: 0 },
+      Waiting:       { count: 0, amount: 0 },
     };
 
     for (const s of allStudents) {
@@ -587,12 +595,14 @@ const getRevenue = async (_req, res) => {
         // Plan fee portion
         const fee = planFee(s.plan);
         monthlyRevenue += fee;
-        revenueByPlan[s.plan].amount += fee;
-        revenueByPlan[s.plan].count  += 1;
+        if (revenueByPlan[s.plan]) {
+          revenueByPlan[s.plan].amount += fee;
+          revenueByPlan[s.plan].count  += 1;
+        }
 
         // Admission fee
-        // No admission fee for VIP plan
-        const actualAdmissionFee = (s.plan === 'VIP') ? 0 : ADMISSION_FEE;
+        // No admission fee for VIP and VIP Waiting plans
+        const actualAdmissionFee = getAdmissionFee(s.plan);
         if (s.admissionFeePaid && actualAdmissionFee > 0) {
           admissionFeeCollection += actualAdmissionFee;
           monthlyRevenue += actualAdmissionFee;
@@ -612,7 +622,9 @@ const getRevenue = async (_req, res) => {
           if (paid >= monthStart && paid <= monthEnd) {
             renewalCollection += (r.amount || 0);
             monthlyRevenue    += (r.amount || 0);
-            revenueByPlan[s.plan].amount += (r.amount || 0);
+            if (revenueByPlan[s.plan]) {
+              revenueByPlan[s.plan].amount += (r.amount || 0);
+            }
 
             // Today's collection from this renewal
             if (paid >= today && paid <= todayEnd) {
@@ -767,7 +779,7 @@ const getActivityLog = async (req, res) => {
       // 1. Newly Joined (matched by joiningDate in IST)
       const joinKey = toISTDateKey(s.joiningDate);
       if (joinKey && joinKey.startsWith(month)) {
-        const actualAdmissionFee = s.plan === 'VIP' ? 0 : ADMISSION_FEE;
+        const actualAdmissionFee = getAdmissionFee(s.plan);
         const initialAmount = planFee(s.plan) + (s.admissionFeePaid ? actualAdmissionFee : 0);
         ensureDay(joinKey).joined.push({
           _id: s._id,

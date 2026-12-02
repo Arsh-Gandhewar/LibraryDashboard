@@ -126,7 +126,7 @@ export default function Reminders() {
                       </Link>
                     </td>
                     <td>{student.mobile}</td>
-                    <td>{student.seatNumber || 'Waiting'}</td>
+                    <td>{student.seatNumber || (student.plan === 'VIP Waiting' ? 'VIP Waiting' : 'Waiting')}</td>
                     <td>{new Date(student.expiryDate).toLocaleDateString('en-GB')}</td>
                     <td>
                       <Badge variant={badgeVariant}>{student.status}</Badge>
